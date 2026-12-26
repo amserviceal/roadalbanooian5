@@ -1,0 +1,102 @@
+<!doctype html><html lang="sq"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Albanian Roads</title>
+<style>body{margin:0;background:#0a0708;color:#fff;font:16px system-ui;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.full{position:fixed;inset:0;z-index:3;background:#0a0708ee;overflow:auto;padding:14px;text-align:center;touch-action:auto}.full img{max-width:min(320px,80%);border-radius:14px}
+button,select{font:700 16px system-ui;padding:11px 14px;margin:4px;border-radius:12px;border:1px solid #666;background:#1d1517;color:#fff}.red{background:#c8102e}:focus{outline:3px solid #ffd33d}
+#list div{border:1px solid #533;border-radius:12px;margin:8px auto;max-width:440px;padding:8px}
+#hud{position:fixed;top:8px;left:8px;background:#000a;border-radius:10px;padding:6px 12px;font-weight:800;white-space:pre}
+.pad{position:fixed;bottom:14px;width:74px;height:74px;border-radius:50%;background:#0008;font-size:22px;z-index:2;touch-action:none}
+#top{position:fixed;top:8px;right:8px;z-index:2}</style>
+<div id="hud"></div><div id="top"><button id="cam">📷</button><button id="horn">📣</button><button id="quit">✕</button></div>
+<button class="pad" id="L" style="left:8px">◀</button><button class="pad" id="R" style="left:90px">▶</button><button class="pad" id="B" style="right:90px">🛑</button><button class="pad" id="G" style="right:8px">⛽</button>
+<div class="full" id="menu"><img src="logo.jpg" alt="Albanian Roads"><h3 id="wallet"></h3><p id="msg"></p>
+<select id="map"><option>City</option><option>Mountain</option><option>Desert</option><option>Beach</option></select><select id="wx"><option value="">Kthjellët</option><option value="rain">Shi</option><option value="snow">Borë</option></select><br>
+<button class="red" data-m="free">Free ride</button><button class="red" data-m="mission">Mision 30s</button><button class="red" data-m="career" id="car1">Career</button><button class="red" data-m="amb">🚑 Ambulanca</button><br>
+<button id="gift">🎁 Dhurata</button><button id="spin">🎡 Spin</button><h3>Personazhi</h3><img src="mascot.jpg" alt="" style="max-width:220px;width:60%"><br><canvas id="av" width="160" height="260"></canvas><div id="ward" style="max-width:440px;margin:auto"></div><h3>Car shop & Garazhi</h3><div id="list"></div></div>
+<div class="full" id="intro" style="z-index:5;display:grid;place-items:center"><img src="logo.jpg" alt=""></div>
+<script src="three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);setTimeout(()=>$('intro').remove(),2500);
+// emri, çmimi, hp bazë, hp max, km/h max, ngjyra
+const CARS=[['Ford Fusion 2009',1500,101,160,180,'#888'],['Ford Fiesta',2500,96,160,185,'#2563c9'],['Golf 4',3500,105,200,195,'#ddd'],['Golf 5',5500,140,260,215,'#222'],['Benz W211',9000,224,330,250,'#aaa'],['Benz W212',16000,306,420,270,'#111'],['BMW M5',45000,600,750,320,'#1b4fa0'],['CLS 63',60000,585,740,315,'#eee'],['S63 2022',110000,612,800,330,'#0b0b0d'],['Lamborghini Urus',200000,650,850,350,'#e8c514'],['McLaren',350000,720,950,400,'#f26b12'],['Bugatti',900000,1500,1850,500,'#123a9c']];
+let S={money:1500,car:-1,own:{},rec:0,gift:'',spin:'',amb:['',600]};try{S={...S,...JSON.parse(localStorage.ar||'{}')}}catch{}
+const save=()=>{try{localStorage.ar=JSON.stringify(S)}catch{}},today=()=>new Date().toDateString();
+function menu(t){$('msg').textContent=t||'';$('wallet').textContent='💶 '+Math.floor(S.money)+' €  ·  🏆 '+S.rec+' m';
+ $('list').replaceChildren(...CARS.map((c,i)=>{const d=document.createElement('div'),u=S.own[i];const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;d.append(b)};
+  const pay=(p,f)=>{if(S.money<p)return menu('Nuk ke lekë mjaftueshëm.');S.money-=p;f();save();menu('U krye ✅')};
+  d.textContent=c[0]+' · '+(u?Math.round(hp(i)):c[2])+' hp · '+c[4]+' km/h';d.append(document.createElement('br'));
+  if(!u)btn('Bli '+c[1]+' €',()=>pay(c[1],()=>{S.own[i]={m:0,b:0};S.car=i}));else{btn(S.car==i?'✔ Zgjedhur':'Zgjidh',()=>{S.car=i;save();menu()});
+   for(const[k,n]of[['m','Motor'],['b','Frena']]){const p=Math.round(c[1]*.15*(u[k]+1));if(u[k]<5)btn(n+' '+u[k]+'/5 · '+p+' €',()=>pay(p,()=>u[k]++))}}return d}));wardrobe();$('car1').textContent='Career · niveli '+(S.lvl||1)}
+const O={g:['Gjinia',['Djalë','Vajzë'],1],h:['Flokët',['Të shkurtra','Gërshet','Të gjata','Me pipa']],t:['Bluza',['Mëngë të shkurtra','Mëngë të gjata','Pa mëngë','Bark jashtë (crop)','E gjatë']],p:['Tutat',['Të gjata','Të shkurtra']],k:['Këpucët',['Atlete','Shapka']],c:['Ngjyra',['E zezë','E kuqe','Blu','E bardhë'],1]};
+const COL=['#17171b','#c8102e','#1f62b8','#e8e8e8'];
+function wardrobe(){S.av||={g:0,h:0,t:0,p:0,k:0,c:0};S.wear||={};
+ $('ward').replaceChildren(...Object.entries(O).map(([k,[name,opts,free]])=>{const w=document.createElement('label'),sel=document.createElement('select');w.textContent=name+' ';
+  opts.forEach((o,i)=>{const has=free||i==0||S.wear[k+i];sel.add(new Option(has?o:o+' · 500 €',i))});sel.value=S.av[k];
+  sel.onchange=()=>{const i=+sel.value;if(!free&&i&&!S.wear[k+i]){if(S.money<500)return menu('Duhen 500 € për këtë veshje.');S.money-=500;S.wear[k+i]=1}S.av[k]=i;save();menu()};w.append(sel);return w}));avatar()}
+function avatar(){const q=$('av').getContext('2d'),a=S.av,col=COL[a.c],skin='#e0a981',hair='#24160f';q.clearRect(0,0,160,260);
+ const r=(c,x,y,w,h)=>{q.fillStyle=c;q.fillRect(x,y,w,h)},o=(c,x,y,n)=>{q.fillStyle=c;q.beginPath();q.arc(x,y,n,0,7);q.fill()};
+ if(a.h==2)r(hair,52,35,56,70);if(a.h==1){for(let y=50;y<125;y+=12)o(hair,110,y,8)}if(a.h==3){o(hair,48,45,13);o(hair,112,45,13)}
+ o(skin,80,45,28);q.fillStyle=hair;q.beginPath();q.arc(80,40,29,Math.PI,0);q.fill();o('#111',70,47,3);o('#111',90,47,3);
+ const sleeve=a.t==1?85:a.t==2?0:32;for(const x of[36,108]){r(skin,x,78,16,85);r(col,x,78,16,sleeve)}
+ r(skin,56,72,48,90);r(col,52,75,56,a.t==3?42:a.t==4?105:82);q.fillStyle=a.c==3?'#111':'#fff';q.font='bold 14px system-ui';q.textAlign='center';q.fillText('AM TECH',80,103);
+ for(const x of[55,84]){r(skin,x,157,21,80);r('#2b2b33',x,157,21,a.p?36:76);if(a.k){r(skin,x,233,21,8);r('#111',x-4,241,29,6);r('#c8102e',x,233,21,4)}else{r('#c8102e',x-4,231,29,16);r('#fff',x-4,244,29,4)}}}
+const hp=i=>CARS[i][2]+(CARS[i][3]-CARS[i][2])*(S.own[i]?.m||0)/5;
+function daily(k,vals,n){if(S[k]==today())return menu('Eja prapë nesër.');const v=vals[Math.random()*vals.length|0];S[k]=today();S.money+=v;save();menu(n+': +'+v+' € 🎉')}
+$('gift').onclick=()=>daily('gift',[600,800,1000],'Dhurata');$('spin').onclick=()=>daily('spin',[100,300,500,1000,2000,5000],'Spin');
+const R=new THREE.WebGLRenderer({antialias:true});document.body.prepend(R.domElement);const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(70,1,.1,500);
+const fit=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=fit;fit();
+const hemi=new THREE.HemisphereLight('#fff','#445',.7),sun=new THREE.DirectionalLight('#fff',.7);sun.position.set(20,30,10);sc.add(hemi,sun);sc.fog=new THREE.Fog('#000',60,220);sc.background=new THREE.Color();
+const M=(c,o)=>new THREE.MeshStandardMaterial({color:c,roughness:.35,metalness:.4,...o});
+function add(g,geo,mat,x,y,z){const m=new THREE.Mesh(geo,typeof mat=='string'?M(mat):mat);m.position.set(x,y,z);g.add(m);return m}
+const B=(g,w,h,d,c,x,y,z)=>add(g,new THREE.BoxGeometry(w,h,d),c,x,y,z);
+const logoMat=new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load('amtech.jpg')});
+function plate(){const c=document.createElement('canvas');c.width=256;c.height=64;const q=c.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,256,64);q.fillStyle='#111';q.font='bold 42px system-ui';q.textAlign='center';q.fillText('AM TECH',128,47);return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})}
+function car(col,me){const g=new THREE.Group();B(g,2,.7,4.4,col,0,.75,0);B(g,1.8,.65,2.1,M('#1c2a38',{transparent:true,opacity:me?.55:1}),0,1.42,.2);B(g,1.7,.12,1.5,col,0,1.8,.3);
+ for(const x of[-1,1])for(const z of[-1.45,1.45])add(g,new THREE.CylinderGeometry(.43,.43,.32,16),'#0a0a0a',x,.43,z).rotation.z=Math.PI/2;
+ for(const x of[-.7,.7]){B(g,.45,.18,.05,M('#fff',{emissive:'#ffd'}),x,.85,-2.22);B(g,.45,.16,.05,M('#f00',{emissive:'#900'}),x,.9,2.22)}
+ if(me){add(g,new THREE.PlaneGeometry(.9,.24),plate(),0,.72,2.23);add(g,new THREE.PlaneGeometry(.35,.33),logoMat,.55,1.45,1.27)}return g}
+const road=new THREE.Group();sc.add(road);const ground=B(sc,400,.1,600,'#444',0,-.15,-200);B(sc,14,.1,600,M('#2b2d31',{roughness:.8,metalness:0}),0,-.06,-200);
+const moving=[];for(let i=0;i<40;i++)for(const x of[-3.5,0,3.5]){if(x==0&&i%2)continue;moving.push(B(road,.15,.02,3,'#eee',x,0,-i*8))}
+const props=new THREE.Group();sc.add(props);
+const MAP={City:['#555','#9fd0f5'],Mountain:['#3d6b35','#a9c8e8'],Desert:['#d8b46a','#f5cf9a'],Beach:['#e8d49a','#7fd0f0']};
+function scenery(m){props.clear();ground.material.color.set(MAP[m][0]);for(let i=0;i<44;i++){const g=new THREE.Group(),s=i%2?1:-1,h=5+Math.random()*14;
+ if(m=='City'){B(g,7,h,8,['#c9b08a','#8a9bb0','#b5655a','#ddd'][i%4],0,h/2,0);for(let y=2;y<h-1;y+=2.4)B(g,7.1,1,6,M('#223',{emissive:'#664a10'}),0,y,0)}
+ else if(m=='Mountain'){add(g,new THREE.ConeGeometry(2,6,8),'#1f5a2a',0,3,0);if(i%5==0)add(g,new THREE.ConeGeometry(18,30,6),'#6d6f72',s*25,15,0)}
+ else if(m=='Desert'){B(g,.7,4,.7,'#3f7a3a',0,2,0);B(g,2,.5,.5,'#3f7a3a',0,2.5,0)}
+ else{B(g,.4,5,.4,'#7a5a33',0,2.5,0);add(g,new THREE.SphereGeometry(1.8,8,6),'#2f8f46',0,5.4,0).scale.y=.45;if(s<0)B(g,60,.12,14,'#1583b8',-40,0,0)}
+ g.position.set(s*(m=='City'?13:11),0,-Math.floor(i/2)*14);props.add(g)}}
+const fall=new Float32Array(3000);for(let i=0;i<3000;i+=3){fall[i]=Math.random()*60-30;fall[i+1]=Math.random()*25;fall[i+2]=Math.random()*-60+10}
+const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(fall,3));const wet=new THREE.Points(fg,new THREE.PointsMaterial({size:.15}));sc.add(wet);
+let run=null,hero,traffic=[],inside=false,keys={},ac;
+for(const[id,k]of[['L','l'],['R','r'],['G','g'],['B','b']]){const e=$(id);e.onpointerdown=()=>keys[k]=1;e.onpointerup=e.onpointerleave=e.onpointercancel=()=>keys[k]=0}
+const KM={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'g',w:'g',ArrowDown:'b',s:'b'};
+onkeydown=e=>{if(run&&KM[e.key]){e.preventDefault();keys[KM[e.key]]=1}if(run&&e.key=='h')horn();if(run&&e.key=='c')inside=!inside};onkeyup=e=>{if(KM[e.key])keys[KM[e.key]]=0};
+function beep(f,d){try{ac||=new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch{}}
+function yield_(){for(const t of traffic)if(t.m.position.z<0&&t.m.position.z>-60&&Math.abs(t.x-hero.position.x)<2.5)t.x=hero.position.x>0?hero.position.x-3.6:hero.position.x+3.6}
+function horn(){beep(420,.35);yield_()}
+$('horn').onclick=horn;$('cam').onclick=()=>inside=!inside;$('quit').onclick=()=>run&&end('Dole nga loja.');
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const mode=b.dataset.m;
+ if(mode!='amb'&&S.car<0)return menu('Bli një makinë fillimisht.');
+ if(S.amb[0]!=today())S.amb=[today(),600];if(mode=='amb'&&S.amb[1]<=0)return menu('Turni i ambulancës mbaroi për sot.');
+ const lv=S.lvl||1;if(hero)sc.remove(hero);hero=car(mode=='amb'?'#f4f4f4':CARS[S.car][5],true);if(mode=='amb'){B(hero,2.02,.2,4.42,'#d10000',0,.85,0);hero.lamp=B(hero,1,.22,.35,M('#00f',{emissive:'#00f'}),0,1.98,.2)}sc.add(hero);
+ traffic.forEach(t=>sc.remove(t.m));traffic=[];for(let i=0;i<14;i++){const x=[-5.2,-1.7,1.7,5.2][i%4],m=car(['#b33','#36c','#ddd','#333','#d90'][i%5]);m.position.set(x,0,-30-i*17);sc.add(m);traffic.push({m,x,v:50+Math.random()*40})}
+ scenery($('map').value);keys={};run={mode,v:40,dist:0,t:0,earn:0,siren:0,goal:700+lv*150,limit:Math.max(30,32+lv*3)};$('menu').hidden=true;document.activeElement.blur()});
+function end(t){const e=Math.floor(run.earn);S.money+=e;S.rec=Math.max(S.rec,Math.floor(run.dist));save();run=null;keys={};$('menu').hidden=false;menu(t+' Fitove '+e+' €.')}
+let last=performance.now(),clock=20;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
+ const day=Math.max(0,Math.min(1,.5+Math.sin(clock/30)*1.2)),m=$('map').value,wx=$('wx').value;
+ sc.background.set('#060a1c').lerp(new THREE.Color(wx?'#8a96a3':MAP[m][1]),day);sc.fog.color.copy(sc.background);hemi.intensity=.3+.55*day;sun.intensity=.1+.7*day;
+ wet.visible=!!wx;wet.material.color.set(wx=='rain'?'#8bd':'#fff');if(wx){for(let i=1;i<3000;i+=3){fall[i]-=dt*(wx=='rain'?30:4);if(fall[i]<0)fall[i]=25}fg.attributes.position.needsUpdate=true}
+ if(run){const amb=run.mode=='amb',c=amb?null:CARS[S.car],top=amb?220:c[4],power=amb?300:hp(S.car),brake=amb?90:60+25*S.own[S.car].b;
+  run.t+=dt;if(keys.g)run.v+=dt*(12+power/12)*(1-run.v/(top*1.08));else run.v-=dt*(keys.b?brake:8);run.v=Math.max(40,Math.min(top,run.v));
+  const d=run.v/3.6*dt;run.dist+=d;run.earn+=d/(amb?3:6);hero.position.x=Math.max(-5.8,Math.min(5.8,hero.position.x+((keys.r||0)-(keys.l||0))*dt*9));
+  for(const o of moving){o.position.z+=d;if(o.position.z>10)o.position.z-=320}for(const o of props.children){o.position.z+=d;if(o.position.z>20)o.position.z-=308}
+  for(const t of traffic){const p=t.m.position;p.z+=(run.v-t.v)/3.6*dt;p.x+=(t.x-p.x)*Math.min(1,dt*4);if(p.z>15){p.z-=240;t.x=p.x=[-5.2,-1.7,1.7,5.2][Math.random()*4|0]}if(p.z<-240)p.z+=240;
+   if(Math.abs(p.z)<4.2&&Math.abs(p.x-hero.position.x)<1.95){end('Përplasje! 💥');break}}
+  if(run&&amb){S.amb[1]-=dt;yield_();run.siren+=dt;if(run.siren>.6){run.siren=0;beep(hero.lamp.blue?650:900,.5);hero.lamp.blue=!hero.lamp.blue;hero.lamp.material.emissive.set(hero.lamp.blue?'#00f':'#f00')}if(S.amb[1]<=0)end('Turni mbaroi.')}
+  if(run&&run.mode=='career'){if(run.dist>=run.goal){const l=S.lvl||1;run.earn+=300+l*200;S.lvl=l+1;end('Niveli '+l+' u kalua! +'+(300+l*200)+' € bonus.')}else if(run.t>run.limit)end('Koha mbaroi, provo prapë.')}
+  if(run&&run.mode=='mission'){if(run.dist>=900){run.earn+=500;end('Misioni u krye! +500 € bonus.')}else if(run.t>30)end('Koha mbaroi.')}}
+ if(run){$('hud').textContent=Math.round(run.v)+' km/h\n'+Math.floor(run.dist)+' m · '+Math.floor(run.earn)+' €'+(run.mode=='career'?'\n⏱ '+Math.ceil(run.limit-run.t)+'s · '+run.goal+' m':run.mode=='mission'?'\n⏱ '+Math.ceil(30-run.t)+'s · 900 m':run.mode=='amb'?'\n🚑 '+Math.ceil(S.amb[1]/60)+' min':'')}
+ else $('hud').textContent='';
+ const x=hero?hero.position.x:0;if(hero)hero.visible=true;if(inside&&run){cam.position.set(x-.4,1.62,.6);cam.lookAt(x-.4,1.35,-12)}else{cam.position.set(x*.7,3.8,8.5);cam.lookAt(x*.6,1,-8)}R.render(sc,cam)}
+menu();requestAnimationFrame(loop);
+</script></html>
